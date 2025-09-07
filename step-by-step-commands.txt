@@ -1,0 +1,179 @@
+# Kubernetes Risky Permission Lab - Step-by-Step Commands
+
+## Prerequisites
+- Kubernetes cluster running (minikube, kind, or any K8s cluster)
+- kubectl installed and configured
+- Python 3.x installed
+
+## Step 1: Setup the Vulnerable Lab
+```bash
+# Make setup script executable
+chmod +x setup.sh
+
+# Run the setup script
+./setup.sh
+```
+
+## Step 2: Verify Vulnerable Pod is Running
+```bash
+# Check pod status
+kubectl get pods -n default
+
+# Check pod details
+kubectl describe pod vulnerable-pod -n default
+```
+
+## Step 3: Check Risky Permissions
+```bash
+# Verify the pod has risky permissions
+kubectl exec vulnerable-pod -n default -- /tmp/kubectl auth can-i --list
+```
+
+## Step 4: Run the Exploit Script
+```bash
+# Make exploit script executable
+chmod +x exploit.py
+
+# Run the automated exploit
+python3 exploit.py
+```
+
+## Step 5: Verify Attack Pod Creation
+```bash
+# Check both pods are running
+kubectl get pods -n default
+
+# Verify attack pod details
+kubectl describe pod attack-pentest01 -n default
+```
+
+## Step 6: Access the Privileged Attack Pod
+```bash
+# Exec into the attack pod
+kubectl exec -it attack-pentest01 -n default -- /bin/sh
+```
+
+## Step 7: Explore Host Access (Inside Attack Pod)
+```bash
+# List host processes
+ps aux | head -10
+
+# Explore host filesystem
+ls -la /host/
+
+# Check sensitive files
+cat /host/etc/passwd
+ls -la /host/etc/shadow
+
+# Check host network interfaces
+ip addr show
+
+# Check mounted filesystems
+df -h
+
+# Check host kernel version
+uname -a
+
+# List host containers/processes
+ls /host/proc/
+```
+
+## Step 8: Manual Verification Commands
+```bash
+# Check service account
+kubectl get serviceaccount risky-sa -n default -o yaml
+
+# Check cluster role
+kubectl get clusterrole risky-clusterrole -o yaml
+
+# Check cluster role binding
+kubectl get clusterrolebinding risky-clusterrolebinding -o yaml
+
+# Check pod security context
+kubectl get pod attack-pentest01 -n default -o jsonpath='{.spec.containers[0].securityContext}'
+
+# Check volume mounts
+kubectl get pod attack-pentest01 -n default -o jsonpath='{.spec.volumes}'
+```
+
+## Step 9: Cleanup Commands
+```bash
+# Option 1: Use cleanup script
+chmod +x cleanup.sh
+./cleanup.sh
+
+# Option 2: Manual cleanup
+kubectl delete pod attack-pentest01 -n default
+kubectl delete pod vulnerable-pod -n default
+kubectl delete serviceaccount risky-sa -n default
+kubectl delete clusterrole risky-clusterrole
+kubectl delete clusterrolebinding risky-clusterrolebinding
+
+# Verify cleanup
+kubectl get pods -n default
+kubectl get serviceaccounts -n default
+kubectl get clusterroles | grep risky
+kubectl get clusterrolebindings | grep risky
+```
+
+## Troubleshooting Commands
+```bash
+# Check pod logs if issues
+kubectl logs vulnerable-pod -n default
+kubectl logs attack-pentest01 -n default
+
+# Check events
+kubectl get events -n default --sort-by='.lastTimestamp'
+
+# Check node resources
+kubectl top nodes
+kubectl top pods -n default
+
+# Check cluster info
+kubectl cluster-info
+kubectl get nodes
+```
+
+## Expected Output Examples
+
+### Vulnerable Pod Permissions:
+```
+Resources                                       Non-Resource URLs   Resource Names   Verbs
+pods                                            []                  []               [*]
+pods/exec                                       []                  []               [*]
+pods/log                                        []                  []               [*]
+secrets                                         []                  []               [*]
+deployments                                     []                  []               [*]
+```
+
+### Attack Pod Status:
+```
+NAME               READY   STATUS    RESTARTS   AGE
+attack-pentest01   1/1     Running   0          2m
+vulnerable-pod     1/1     Running   0          5m
+```
+
+### Host Access Verification:
+```
+# Inside attack pod
+/host # ls -la /host/etc/passwd
+-rw-r--r--    1 root     root          1276 May 22 04:59 /host/etc/passwd
+
+/host # ps aux | head -5
+PID   USER     TIME  COMMAND
+    1 root      0:01 {systemd} /sbin/init
+   92 root      0:00 /lib/systemd/systemd-journald
+  140 root      0:00 sshd: /usr/sbin/sshd -D [listener]
+```
+
+## Security Notes
+- This lab demonstrates critical Kubernetes security vulnerabilities
+- Use only in controlled environments with proper authorization
+- The attack pod has full host access - handle with extreme caution
+- Always clean up resources after testing
+
+## Lab Objectives Achieved
+✅ Pod with risky service account permissions
+✅ Automated privilege escalation exploit
+✅ Privileged pod with root user and host filesystem access
+✅ Demonstration of host-level access capabilities
